@@ -2779,8 +2779,9 @@ export class ConversationService {
     const busy = live && !this.chats.idle(id)
     const stage = busy ? this.store.activeStage(id) : null
     const state = stage ? this.chats.items(this.chatStage(conversation, stage)).findLast((item) => item.kind === 'state') : null
-    // A queued run must not change the permissions of the turn ahead of it.
-    if (busy && state?.kind === 'state' && state.permissionMode !== permission && !conversation.planOnly) {
+    // A queued run must not change the permissions of the turn ahead of it, nor start in a mode it
+    // cannot see: it waits for the turn to end.
+    if (busy && (state?.kind !== 'state' || state.permissionMode !== permission) && !conversation.planOnly) {
       throw new Rejection('chat-busy', `the chat cannot switch to ${permission} while its agent works`)
     }
     const switched = live && (busy || await this.chats.setOption(id, 'permissionMode', permission).then(() => true, () => false))
