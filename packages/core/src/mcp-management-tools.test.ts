@@ -328,8 +328,15 @@ describe('Antumi management MCP', () => {
     [MANAGEMENT_TOOLS.profileCreate, { name: '', agent: 'claude' }],
     [MANAGEMENT_TOOLS.squadCreate, { ...team, leaderId: id(2) }],
     [MANAGEMENT_TOOLS.squadCreate, { ...team, members: [team.members[0], team.members[0]] }],
+    [MANAGEMENT_TOOLS.squadCreate, { ...team, members: [{ ...team.members[0], profile: { id: id(1) } }, team.members[1]] }],
     [MANAGEMENT_TOOLS.scheduleCreate, { target: { kind: 'resume', conversationId: id(3) }, notBefore: null }],
+    [MANAGEMENT_TOOLS.scheduleCreate, { target: { kind: 'conversation', conversationId: id(3), text: 'Later', plan: 'req-1' }, notBefore: null }],
+    [MANAGEMENT_TOOLS.scheduleCreate, { target: { kind: 'conversation', conversationId: id(3), text: 'Later', resumes: { stageId: 's', itemId: 'i' } }, notBefore: null }],
+    [MANAGEMENT_TOOLS.scheduleCreate, { target: { kind: 'conversation', conversationId: id(3), text: 'Later', references: [] }, notBefore: null }],
     [MANAGEMENT_TOOLS.routineCreate, { ...routine, schedule: { kind: 'daily', time: '25:00' } }],
+    [MANAGEMENT_TOOLS.routineCreate, { ...routine, schedule: { kind: 'daily' } }],
+    [MANAGEMENT_TOOLS.routineCreate, { ...routine, schedule: { kind: 'cron' } }],
+    [MANAGEMENT_TOOLS.routineCreate, { ...routine, target: { kind: 'profile', projectPaths: [], text: 'Run' } }],
     [MANAGEMENT_TOOLS.skillSearch, { query: ' ' }],
     [MANAGEMENT_TOOLS.skillInstall, { url: '' }],
     [MANAGEMENT_TOOLS.skillSetActivation, { id: 'repo', activation: { mode: 'selected', skills: ['INVALID!'], agents: null } }],
@@ -339,6 +346,25 @@ describe('Antumi management MCP', () => {
     expect(result.isError).toBe(true)
     expect(output(result)).toContain('参数不对')
     expect(calls).toEqual([])
+  })
+
+  it('omits internal-only fields and flattens routine schemas while accepting cron schedules', async () => {
+    for (const name of [MANAGEMENT_TOOLS.squadCreate, MANAGEMENT_TOOLS.squadUpdate]) {
+      const text = JSON.stringify(tools.find((entry) => entry.spec.name === name)!.spec.inputSchema)
+      expect(text).not.toContain('"profile":')
+    }
+    const scheduleText = JSON.stringify(tools.find((entry) => entry.spec.name === MANAGEMENT_TOOLS.scheduleCreate)!.spec.inputSchema)
+    expect(scheduleText).not.toContain('"references"')
+    expect(scheduleText).not.toContain('"resumes"')
+    expect(scheduleText).not.toContain('"plan"')
+    for (const name of [MANAGEMENT_TOOLS.routineCreate, MANAGEMENT_TOOLS.routineUpdate]) {
+      const text = JSON.stringify(tools.find((entry) => entry.spec.name === name)!.spec.inputSchema)
+      expect(text).not.toContain('"oneOf"')
+      expect(text).toContain('"expression"')
+    }
+    const cron = await use(MANAGEMENT_TOOLS.routineCreate, { ...routine, schedule: { kind: 'cron', expression: '0 9 1 * *' } })
+    expect(cron.isError).toBe(false)
+    expect(calls.at(-1)).toMatchObject({ method: 'routines.create', params: { schedule: { kind: 'cron', expression: '0 9 1 * *' } } })
   })
 
   it.each<Partial<Conversation>>([
