@@ -6,7 +6,7 @@
 
 ### 修复
 
-- 精简 Antumi MCP 工具定义，减少 Antigravity 会话中委派智能体、团队管理、预约和例程等工具被截断丢失的情况（感谢 @chunyiKit 贡献）。
+- Antigravity 会话中委派、团队、预约和例程等 Antumi 工具不再容易丢失（感谢 @chunyiKit 贡献）。
 - 手机端会话选项面板里操作出错时，提示显示在面板内，不再落到被它盖住的会话页上（感谢 @singleton-altman 贡献）。
 - 手机端新建会话、新建任务和移交时不再列出电脑上已关闭的 Agent（感谢 @singleton-altman 贡献）。
 

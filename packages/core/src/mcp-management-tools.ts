@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import {
-  AgentProfileFields, ChatCommandFields, MANAGEMENT_EDIT_TOOLS, MANAGEMENT_READ_TOOLS, MANAGEMENT_TOOLS, MAX_SQUAD_MEMBERS, MIN_SQUAD_MEMBERS, RequestedTarget, RoutineNewTarget, RoutineProfileTarget, RoutineSchedule, SquadFields, SquadMember, rpcMethods,
+  AgentProfileFields, ChatCommandFields, MANAGEMENT_EDIT_TOOLS, MANAGEMENT_READ_TOOLS, MANAGEMENT_TOOLS, MAX_SQUAD_MEMBERS, MIN_SQUAD_MEMBERS, RequestedTarget, RoutineSchedule, RoutineTarget, SquadFields, SquadMember, rpcMethods,
   type Conversation, type RpcConnection, type RpcMethod, type RpcParams
 } from '@antumi/protocol'
 import { mcpInputSchema } from './mcp-schema'
@@ -101,25 +101,15 @@ const ScheduleCreateInput = rpcMethods['schedules.create'].params.extend({
     ScheduleConversationTarget.omit({ resumes: true, references: true, plan: true }).strict()
   ])
 }).strict()
-// Flattened superset schemas derived from protocol avoid expanding discriminated-union branches in
-// JSON Schema; calls pass both this input check and the exact union `params` contract.
-const [HourlySchedule, DailySchedule, WeekdaysSchedule, WeeklySchedule, CronSchedule, ManualSchedule] = RoutineSchedule.options
-const RoutineScheduleInput = z.object({
-  kind: z.enum([HourlySchedule.shape.kind.value, DailySchedule.shape.kind.value, WeekdaysSchedule.shape.kind.value, WeeklySchedule.shape.kind.value, CronSchedule.shape.kind.value, ManualSchedule.shape.kind.value]),
-  ...HourlySchedule.omit({ kind: true }).partial().shape,
-  ...DailySchedule.omit({ kind: true }).partial().shape,
-  ...WeeklySchedule.omit({ kind: true }).partial().shape,
-  ...CronSchedule.omit({ kind: true }).partial().shape
-}).strict()
-const RoutineTargetInput = z.object({
-  kind: z.enum([RoutineNewTarget.shape.kind.value, RoutineProfileTarget.shape.kind.value]),
-  ...RoutineNewTarget.omit({ kind: true }).partial().shape,
-  ...RoutineProfileTarget.omit({ kind: true }).partial().shape,
-  projectPaths: RoutineNewTarget.shape.projectPaths,
-  text: RoutineNewTarget.shape.text
-}).strict()
+// Every branch's fields in one object, all optional: MCP hosts count a union's branches in full.
+// Calls still pass the union itself (`params`) before they reach core.
+function flattened(options: readonly z.ZodObject[]) {
+  const fields = options.flatMap((option) => Object.entries(option.shape).filter(([key]) => key !== 'kind').map(([key, field]) => [key, field.optional()]))
+  return z.object({ kind: z.enum(options.map((option) => option.shape.kind.value)), ...Object.fromEntries(fields) }).strict()
+}
+const RoutineTargetInput = flattened(RoutineTarget.options).extend({ projectPaths: RoutineTarget.options[0].shape.projectPaths, text: RoutineTarget.options[0].shape.text })
 const RoutineCreateInput = rpcMethods['routines.create'].params.omit({ patrol: true }).extend({
-  schedule: RoutineScheduleInput,
+  schedule: flattened(RoutineSchedule.options),
   target: RoutineTargetInput
 }).strict()
 const RoutineUpdateInput = RoutineCreateInput.partial().extend(EditId.shape).strict()

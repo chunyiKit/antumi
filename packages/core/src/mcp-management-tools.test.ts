@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
-  CORE_FEATURES, MANAGEMENT_EDIT_TOOLS, MANAGEMENT_READ_TOOLS, MANAGEMENT_TOOLS, SquadRun, Task, createRpcClient, rpcSchemas,
+  CORE_FEATURES, MANAGEMENT_EDIT_TOOLS, MANAGEMENT_READ_TOOLS, MANAGEMENT_TOOLS, RequestedTarget, RoutineSchedule, RoutineTarget, SquadRun, Task, createRpcClient, rpcSchemas,
   type Conversation, type RpcConnection, type SkillRepo
 } from '@antumi/protocol'
 import { antumiReadTools } from './agent-command'
@@ -357,10 +357,13 @@ describe('Antumi management MCP', () => {
     expect(scheduleText).not.toContain('"references"')
     expect(scheduleText).not.toContain('"resumes"')
     expect(scheduleText).not.toContain('"plan"')
+    // A kind protocol adds must not be refused over MCP.
+    for (const option of RequestedTarget.options) expect(scheduleText).toContain(`"${option.shape.kind.value}"`)
     for (const name of [MANAGEMENT_TOOLS.routineCreate, MANAGEMENT_TOOLS.routineUpdate]) {
       const text = JSON.stringify(tools.find((entry) => entry.spec.name === name)!.spec.inputSchema)
       expect(text).not.toContain('"oneOf"')
       expect(text).toContain('"expression"')
+      for (const option of [...RoutineSchedule.options, ...RoutineTarget.options]) expect(text).toContain(`"${option.shape.kind.value}"`)
     }
     const cron = await use(MANAGEMENT_TOOLS.routineCreate, { ...routine, schedule: { kind: 'cron', expression: '0 9 1 * *' } })
     expect(cron.isError).toBe(false)
